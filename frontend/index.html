@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Caption Gen — Professional Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Inter:wght@300;400;700&family=Bebas+Neue&family=Montserrat:wght@400;700&family=Roboto:wght@400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #05070a;
+            --bg-accent: #0f1218;
+            --quartz: rgba(255, 255, 255, 0.03);
+            --quartz-border: rgba(255, 255, 255, 0.08);
+            --quartz-hover: rgba(255, 255, 255, 0.06);
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.3);
+            --text-main: #ffffff;
+            --text-secondary: #94a3b8;
+            --success: #10b981;
+            --error: #ef4444;
+            --sidebar-width: 320px;
+            --radius: 12px;
+            --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-deep);
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* Dashboard Layout */
+        .sidebar {
+            width: var(--sidebar-width);
+            height: 100%;
+            background: var(--bg-accent);
+            border-right: 1px solid var(--quartz-border);
+            display: flex;
+            flex-direction: column;
+            padding: 2rem 1.5rem;
+            flex-shrink: 0;
+            overflow-y: auto;
+            z-index: 10;
+        }
+
+        .main-stage {
+            flex: 1;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            background: radial-gradient(circle at 50% 50%, #111420 0%, #05070a 100%);
+            position: relative;
+            padding: 2rem;
+            overflow-y: auto;
+        }
+
+        /* Typography */
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        h1 span {
+            color: var(--primary);
+        }
+
+        .section-title {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            margin: 2rem 0 1rem;
+            font-weight: 600;
+        }
+
+        /* Glass Panels */
+        .glass-card {
+            background: var(--quartz);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--quartz-border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            transition: var(--transition);
+        }
+
+        /* Upload Area */
+        .upload-compact {
+            position: relative;
+            border: 2px dashed var(--quartz-border);
+            border-radius: var(--radius);
+            padding: 2rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .upload-compact:hover {
+            border-color: var(--primary);
+            background: rgba(99, 102, 241, 0.03);
+        }
+
+        .upload-compact input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .upload-icon {
+            font-size: 2rem;
+            margin-bottom: 0.75rem;
+            display: block;
+            filter: grayscale(1) opacity(0.5);
+        }
+
+        /* Controls UI */
+        .control-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .control-group label span {
+            float: right;
+            color: var(--primary);
+        }
+
+        select,
+        input[type="range"] {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--quartz-border);
+            color: var(--text-main);
+            padding: 0.6rem;
+            border-radius: 6px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        select:hover {
+            border-color: var(--primary);
+        }
+
+        /* Custom Track Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: var(--quartz-border);
+            border-radius: 2px;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: var(--primary);
+            margin-top: -6px;
+            box-shadow: 0 0 10px var(--primary-glow);
+        }
+
+        /* Buttons */
+        .btn {
+            width: 100%;
+            padding: 0.8rem;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: var(--transition);
+            margin-top: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 15px var(--primary-glow);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--primary-glow);
+        }
+
+        .btn-success {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .btn-success:hover {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--quartz-border);
+            color: var(--text-secondary);
+        }
+
+        .btn-outline:hover {
+            border-color: var(--text-main);
+            color: var(--text-main);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(1);
+        }
+
+        /* Main Viewport Components */
+        .viewport-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .status-pill {
+            padding: 0.4rem 1rem;
+            border-radius: 100px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: var(--quartz);
+            border: 1px solid var(--quartz-border);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: var(--primary);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.7);
+            }
+
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 6px rgba(99, 102, 241, 0);
+            }
+
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);
+            }
+        }
+
+        .preview-stage-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .empty-state {
+            text-align: center;
+            max-width: 400px;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1.5rem;
+            opacity: 0.2;
+        }
+
+        .video-container {
+            width: 100%;
+            max-width: 1000px;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.6);
+            display: none;
+            border: 1px solid var(--quartz-border);
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        /* Custom Track Styling for Preview */
+        video::cue {
+            background-color: rgba(0, 0, 0, 0.8) !important;
+            border-radius: 4px;
+            padding: 4px 8px;
+        }
+
+        .export-actions {
+            display: none;
+            margin-top: 2rem;
+            gap: 1rem;
+            justify-content: center;
+        }
+
+        /* Loader */
+        #loader-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(5, 7, 10, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 5;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 16px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 1rem;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Mobile Overlay Warning */
+        @media (max-width: 800px) {
+            body::after {
+                content: "Please use a desktop/larger screen for the best experience.";
+                position: fixed;
+                inset: 0;
+                background: var(--bg-deep);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 2rem;
+                text-align: center;
+                z-index: 1000;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <aside class="sidebar">
+        <h1>Caption<span>Gen</span></h1>
+        <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1rem;">Professional Video Studio</p>
+
+        <div class="glass-card">
+            <div class="upload-compact">
+                <span class="upload-icon">🎞️</span>
+                <p style="font-size: 0.85rem; font-weight: 500;">Select Video / Audio</p>
+                <p id="file-name" style="font-size: 0.7rem; color: var(--primary); margin-top: 0.5rem;"></p>
+                <input type="file" id="file-input" accept="audio/*,video/*">
+            </div>
+            <button class="btn btn-primary" id="submit-btn" disabled>
+                <span>✨</span> Generate Subtitles
+            </button>
+        </div>
+
+        <div id="controls-section" style="opacity: 0.3; pointer-events: none; transition: var(--transition);">
+            <p class="section-title">Visual Settings</p>
+
+            <div class="control-group">
+                <label>Playback Mode</label>
+                <select id="caption-mode">
+                    <option value="standard">Standard (Whole Lines)</option>
+                    <option value="kinetic">Kinetic (Word by Word)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Font Size <span id="size-val">1.2rem</span></label>
+                <input type="range" id="caption-size" min="0.8" max="2.6" step="0.1" value="1.2">
+            </div>
+
+            <div class="control-group">
+                <label>Font Family</label>
+                <select id="caption-font">
+                    <option value="Outfit">Outfit (Default)</option>
+                    <option value="Inter">Inter</option>
+                    <option value="Roboto">Roboto</option>
+                    <option value="Montserrat">Montserrat</option>
+                    <option value="'Bebas Neue'">Bebas Neue</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>Theme Accent</label>
+                <select id="caption-color">
+                    <option value="white">Pristine White</option>
+                    <option value="#fbbf24">Sunset Yellow</option>
+                    <option value="#F6E7CB">Cream Beige</option>
+                    <option value="#DAD7FE">Lavender Blue</option>
+                    <option value="#DCEEE5">Eucalyptus</option>
+                    <option value="#F2D6E3">Blush Rose</option>
+                    <option value="#D9EEF2">Mist Blue</option>
+                    <option value="#F4DED2">Soft Peach</option>
+                    <option value="#E6D9F2">Lilac Mist</option>
+                    <option value="#F1D4D4">Muted Coral</option>
+                    <option value="#E3EDD6">Sage Olive</option>
+                    <option value="#F5DDEA">Petal Pink</option>
+
+                </select>
+            </div>
+        </div>
+
+        <div style="margin-top: auto;">
+            <div class="status-pill" id="global-status">
+                <div class="pulse"></div>
+                Ready to Start
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-stage">
+        <header class="viewport-header">
+            <div style="font-size: 0.9rem; color: var(--text-secondary);">Studio Preview</div>
+            <div id="connection-status"
+                style="font-size: 0.75rem; color: var(--success); display: flex; align-items: center; gap: 0.4rem;">
+                <span style="width: 6px; height: 6px; background: var(--success); border-radius: 50%;"></span>
+                Server Online
+            </div>
+        </header>
+
+        <div class="preview-stage-content">
+            <div id="empty-state" class="empty-state">
+                <div class="empty-state-icon">📽️</div>
+                <h3>No Media Loaded</h3>
+                <p style="color: var(--text-secondary); margin-top: 0.5rem;">Upload a video or audio file to start
+                    generating professional captions automatically.</p>
+            </div>
+
+            <div id="video-wrapper" class="video-container">
+                <div id="loader-overlay">
+                    <div class="spinner"></div>
+                    <p id="loader-text" style="font-size: 0.9rem; font-weight: 500;">Processing Engine Ready</p>
+                </div>
+                <video id="preview-video" controls crossorigin="anonymous">
+                    Your browser does not support metadata.
+                </video>
+            </div>
+        </div>
+
+        <div class="export-actions" id="export-section">
+            <a id="download-srt" class="btn btn-outline" style="width: auto; padding-inline: 2rem;">
+                <span>📄</span> Get .SRT File
+            </a>
+            <button id="render-btn" class="btn btn-success" style="width: auto; padding-inline: 2rem;">
+                <span>🎬</span> Burn Captions & Download
+            </button>
+        </div>
+    </main>
+
+    <style id="dynamic-cue-style"></style>
+
+    <script>
+        // DOM Elements
+        const fileInput = document.getElementById('file-input');
+        const fileNameDisp = document.getElementById('file-name');
+        const submitBtn = document.getElementById('submit-btn');
+        const loaderOverlay = document.getElementById('loader-overlay');
+        const loaderText = document.getElementById('loader-text');
+        const globalStatus = document.getElementById('global-status');
+        const controlsSection = document.getElementById('controls-section');
+        const emptyState = document.getElementById('empty-state');
+        const videoWrapper = document.getElementById('video-wrapper');
+        const previewVideo = document.getElementById('preview-video');
+        const exportSection = document.getElementById('export-section');
+
+        const downloadSrt = document.getElementById('download-srt');
+        const renderBtn = document.getElementById('render-btn');
+
+        const captionMode = document.getElementById('caption-mode');
+        const captionSize = document.getElementById('caption-size');
+        const sizeVal = document.getElementById('size-val');
+        const captionColor = document.getElementById('caption-color');
+        const captionFont = document.getElementById('caption-font');
+        const dynamicStyle = document.getElementById('dynamic-cue-style');
+
+        let currentSessionId = null;
+        let responseData = null;
+
+        // Styling Core
+        function updateCueStyle() {
+            const size = captionSize.value;
+            const color = captionColor.value;
+            const font = captionFont.value;
+            dynamicStyle.innerHTML = `
+                video::cue {
+                    font-size: ${size}rem !important;
+                    color: ${color} !important;
+                    font-family: ${font}, sans-serif !important;
+                    background-color: rgba(0, 0, 0, 0.8) !important;
+                }
+            `;
+            sizeVal.textContent = `${size}rem`;
+        }
+
+        // Event Listeners
+        captionSize.addEventListener('input', updateCueStyle);
+        captionColor.addEventListener('change', updateCueStyle);
+        captionFont.addEventListener('change', updateCueStyle);
+        captionMode.addEventListener('change', () => {
+            if (responseData) updatePreview(responseData.standard_srt, responseData.kinetic_srt);
+        });
+
+        // Conversion Logic
+        function srtToVtt(srt) {
+            if (!srt) return "WEBVTT\n\n";
+            let vtt = "WEBVTT\n\n";
+            vtt += srt.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2');
+            return vtt;
+        }
+
+        function updatePreview(standard, kinetic) {
+            const isKinetic = captionMode.value === 'kinetic';
+            const content = (isKinetic ? kinetic : standard) || responseData?.srt_content || "";
+
+            // Remove existing tracks
+            while (previewVideo.firstChild) {
+                previewVideo.removeChild(previewVideo.firstChild);
+            }
+
+            const vttContent = srtToVtt(content);
+            const vttBlob = new Blob([vttContent], { type: 'text/vtt' });
+            const vttUrl = URL.createObjectURL(vttBlob);
+
+            const track = document.createElement('track');
+            track.kind = 'subtitles';
+            track.label = isKinetic ? 'Kinetic' : 'Standard';
+            track.srclang = 'en';
+            track.src = vttUrl;
+            track.default = true;
+
+            previewVideo.appendChild(track);
+
+            setTimeout(() => {
+                for (let i = 0; i < previewVideo.textTracks.length; i++) {
+                    previewVideo.textTracks[i].mode = 'showing';
+                }
+            }, 100);
+
+            // Update SRT Download
+            const srtBlob = new Blob([content], { type: 'application/x-subrip' });
+            downloadSrt.href = URL.createObjectURL(srtBlob);
+            downloadSrt.download = "captions.srt";
+        }
+
+        // Initial Protocol Check
+        if (window.location.protocol === 'file:') {
+            globalStatus.innerHTML = "⚠️ Running from File System";
+            globalStatus.style.color = "var(--error)";
+        }
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                const file = e.target.files[0];
+                fileNameDisp.textContent = file.name;
+                submitBtn.disabled = false;
+
+                // Clear state
+                globalStatus.innerHTML = `&bull; File Loaded`;
+                emptyState.style.display = 'block';
+                videoWrapper.style.display = 'none';
+                exportSection.style.display = 'none';
+                controlsSection.style.opacity = '0.3';
+                controlsSection.style.pointerEvents = 'none';
+            }
+        });
+
+        // Core Business Logic: Upload
+        submitBtn.addEventListener('click', async () => {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            // UI Feedback
+            submitBtn.disabled = true;
+            emptyState.style.display = 'none';
+            videoWrapper.style.display = 'block';
+            loaderOverlay.style.display = 'flex';
+            loaderText.textContent = "AI Orchestration in Progress...";
+            globalStatus.innerHTML = `<span class="pulse"></span> Processing Task`;
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.detail || 'Processing Failed');
+                }
+
+                responseData = await response.json();
+                currentSessionId = responseData.session_id;
+
+                if (responseData.video_url) {
+                    previewVideo.src = responseData.video_url;
+                }
+
+                updatePreview(responseData.standard_srt, responseData.kinetic_srt);
+                updateCueStyle();
+
+                // Success State
+                loaderOverlay.style.display = 'none';
+                exportSection.style.display = 'flex';
+                controlsSection.style.opacity = '1';
+                controlsSection.style.pointerEvents = 'auto';
+                globalStatus.innerHTML = `<span style="color: var(--success)">&check;</span> Rendering Complete`;
+
+            } catch (error) {
+                console.error(error);
+                loaderOverlay.style.display = 'none';
+                emptyState.style.display = 'block';
+                globalStatus.innerHTML = `<span style="color: var(--error)">!</span> ${error.message}`;
+                submitBtn.disabled = false;
+            }
+        });
+
+        // Core Business Logic: Burn & Render
+        renderBtn.addEventListener('click', async () => {
+            if (!currentSessionId) return;
+
+            renderBtn.disabled = true;
+            loaderOverlay.style.display = 'flex';
+            loaderText.textContent = "Burning High-Quality Subtitles...";
+            globalStatus.innerHTML = `<span class="pulse" style="background: var(--success)"></span> Exporting Video`;
+
+            const mode = captionMode.value;
+            const size = captionSize.value;
+            const color = captionColor.value;
+            const font = captionFont.value;
+
+            try {
+                const response = await fetch(`/render/${currentSessionId}?mode=${mode}&font_size=${size}&color=${encodeURIComponent(color)}&font=${encodeURIComponent(font)}`);
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.detail || 'Export Failed');
+                }
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `captioned_studio_output.mp4`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+
+                globalStatus.innerHTML = `<span style="color: var(--success)">&check;</span> Download Started`;
+            } catch (error) {
+                console.error(error);
+                globalStatus.innerHTML = `<span style="color: var(--error)">!</span> Export Error`;
+            } finally {
+                loaderOverlay.style.display = 'none';
+                renderBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+
+</html>

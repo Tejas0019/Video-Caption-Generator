@@ -1,0 +1,22 @@
+# Environment variables
+.env
+
+# Python junk
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+pip-log.txt
+pip-delete-this-directory.txt
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Project specific
+backend/uploads/*
+backend/ffmpeg
+backend/server.log
