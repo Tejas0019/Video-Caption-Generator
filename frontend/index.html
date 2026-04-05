@@ -709,7 +709,9 @@
                     throw new Error(err.detail || 'Export Failed');
                 }
 
-                const blob = await response.blob();
+                const data = await response.json();
+                const fileResponse = await fetch(data.url);
+                const blob = await fileResponse.blob();
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;

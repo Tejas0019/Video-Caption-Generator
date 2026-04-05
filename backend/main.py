@@ -2,11 +2,15 @@ import os
 import shutil
 import uuid
 import asyncio
+import tempfile
+import requests
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
+
+from vercel_blob import put, list
 
 from utils import extract_audio, burn_subtitles
 from whisper_service import transcribe_audio
@@ -22,12 +26,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Directory to store uploaded and processed files
-UPLOADS_DIR = os.path.join(os.path.dirname(__file__), "uploads")
+# Directory to store uploaded and processed files temporarily
+UPLOADS_DIR = os.path.join(tempfile.gettempdir(), "uploads")
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
-# Mount the uploads directory to serve files statically
-app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+# No need to mount since files are on Vercel Blob
 
 # Serve the frontend
 @app.get("/", response_class=HTMLResponse)
@@ -122,14 +125,30 @@ async def upload_file(file: UploadFile = File(...)):
         with open(kinetic_path, "w", encoding="utf-8") as f:
             f.write(kinetic_srt)
 
+        # Upload files to Vercel Blob
+        video_url = None
+        if is_video:
+            with open(input_path, "rb") as f:
+                blob_video = put(f"{session_id}/{input_filename}", f)
+                video_url = blob_video.url
+
+        with open(srt_path, "rb") as f:
+            blob_srt = put(f"{session_id}/{srt_filename}", f)
+            srt_url = blob_srt.url
+
+        with open(kinetic_path, "rb") as f:
+            blob_kinetic = put(f"{session_id}/{kinetic_filename}", f)
+            kinetic_srt_url = blob_kinetic.url
+
         print(f"INFO: Successfully processed {input_filename}", flush=True)
         
         return {
             "session_id": session_id,
             "filename": input_filename,
             "srt_filename": srt_filename,
-            "video_url": f"/uploads/{session_id}/{input_filename}" if is_video else None,
-            "srt_url": f"/uploads/{session_id}/{srt_filename}",
+            "video_url": video_url,
+            "srt_url": srt_url,
+            "kinetic_srt_url": kinetic_srt_url,
             "standard_srt": standard_srt,
             "kinetic_srt": kinetic_srt
         }
@@ -151,37 +170,57 @@ async def render_video(session_id: str, mode: str = "standard", font_size: float
     """
     Endpoint to burn subtitles into the video and return the resulting file.
     """
-    session_dir = os.path.join(UPLOADS_DIR, session_id)
-    if not os.path.exists(session_dir):
-        raise HTTPException(status_code=404, detail="Session not found")
-
-    # Find video and appropriate srt file
-    files = os.listdir(session_dir)
-    video_file = next((f for f in files if f.lower().endswith(('.mp4', '.mov', '.avi', '.mkv'))), None)
-    
-    # Choose SRT path based on mode
-    srt_suffix = "_kinetic.srt" if mode == "kinetic" else ".srt"
-    srt_file = next((f for f in files if f.lower().endswith(srt_suffix)), None)
-
-    if not video_file or not srt_file:
-        raise HTTPException(status_code=400, detail="Missing video or subtitle file in session")
-
-    video_path = os.path.join(session_dir, video_file)
-    srt_path = os.path.join(session_dir, srt_file)
-    
-    # Output name reflects mode and style to avoid cache issues if needed
-    output_filename = f"captioned_{mode}.mp4"
-    output_path = os.path.join(session_dir, output_filename)
-
     try:
-        print(f"INFO: Rendering video for session {session_id} (Mode: {mode}, Size: {font_size}, Color: {color}, Font: {font})...", flush=True)
-        await asyncio.to_thread(burn_subtitles, video_path, srt_path, output_path, font_size=font_size, color=color, font_name=font)
+        # List blobs for the session
+        blobs = list(prefix=f"{session_id}/")
         
-        return FileResponse(
-            path=output_path,
-            filename=output_filename,
-            media_type="video/mp4"
-        )
+        # Find video blob
+        video_blob = next((b for b in blobs if any(b['pathname'].endswith(ext) for ext in ['.mp4', '.mov', '.avi', '.mkv'])), None)
+        if not video_blob:
+            raise HTTPException(status_code=404, detail="Video file not found")
+        
+        # Find SRT blob based on mode
+        srt_suffix = "_kinetic.srt" if mode == "kinetic" else ".srt"
+        srt_blob = next((b for b in blobs if b['pathname'].endswith(srt_suffix)), None)
+        if not srt_blob:
+            raise HTTPException(status_code=404, detail="Subtitle file not found")
+        
+        # Download files to temp
+        temp_video = tempfile.NamedTemporaryFile(delete=False, suffix=os.path.splitext(video_blob['pathname'])[1])
+        with requests.get(video_blob['url'], stream=True) as r:
+            r.raise_for_status()
+            for chunk in r.iter_content(chunk_size=8192):
+                temp_video.write(chunk)
+        temp_video_path = temp_video.name
+        temp_video.close()
+        
+        temp_srt = tempfile.NamedTemporaryFile(delete=False, suffix='.srt', mode='w', encoding='utf-8')
+        with requests.get(srt_blob['url']) as r:
+            r.raise_for_status()
+            temp_srt.write(r.text)
+        temp_srt_path = temp_srt.name
+        temp_srt.close()
+        
+        # Output path
+        output_temp = tempfile.NamedTemporaryFile(delete=False, suffix='.mp4')
+        output_path = output_temp.name
+        output_temp.close()
+        
+        try:
+            print(f"INFO: Rendering video for session {session_id} (Mode: {mode}, Size: {font_size}, Color: {color}, Font: {font})...", flush=True)
+            await asyncio.to_thread(burn_subtitles, temp_video_path, temp_srt_path, output_path, font_size=font_size, color=color, font_name=font)
+            
+            # Upload output to blob
+            with open(output_path, 'rb') as f:
+                blob_output = put(f"{session_id}/captioned_{mode}.mp4", f)
+            
+            return JSONResponse({"url": blob_output.url})
+        finally:
+            # Clean up temp files
+            os.unlink(temp_video_path)
+            os.unlink(temp_srt_path)
+            os.unlink(output_path)
+    
     except Exception as e:
         print(f"ERROR: Rendering failed: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Rendering error: {str(e)}")

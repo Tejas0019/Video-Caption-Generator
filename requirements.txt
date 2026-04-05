@@ -5,3 +5,5 @@ python-multipart
 ffmpeg-python
 python-dotenv
 faster-whisper
+vercel-blob
+requests
