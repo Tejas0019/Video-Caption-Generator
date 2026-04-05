@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 
-from vercel_blob import put, list
+from vercel.blob import put, list
 
 from utils import extract_audio, burn_subtitles
 from whisper_service import transcribe_audio
