@@ -125,6 +125,7 @@ def burn_subtitles(video_path: str, srt_path: str, output_path: str, font_size: 
         cmd = [
             ffmpeg_cmd, "-i", video_path,
             "-vf", filter_arg,
+            "-c:a", "copy",
             output_path, "-y"
         ]
         result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)

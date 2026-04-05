@@ -4,7 +4,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Caption Gen — Professional Studio</title>
+    <title>Video Caption Generator - Add Subtitles to Videos Online</title>
+    <meta name="description" content="Free online video caption generator. Upload your video, get automatic subtitles, and download captioned videos. Supports multiple formats and languages.">
+    <meta name="keywords" content="video caption generator, subtitle generator, add subtitles to video, automatic captions, video transcription, online subtitle tool">
+    <meta name="author" content="Video Caption Generator">
+    <meta property="og:title" content="Video Caption Generator - Add Subtitles to Videos Online">
+    <meta property="og:description" content="Free online tool to generate captions for videos. Upload, transcribe, and download videos with subtitles.">
+    <meta property="og:image" content="/static/og-image.png">
+    <meta property="og:url" content="https://video-caption-generator-kappa.vercel.app">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Video Caption Generator">
+    <meta name="twitter:description" content="Add subtitles to your videos online for free.">
+    <link rel="canonical" href="https://video-caption-generator-kappa.vercel.app">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -532,6 +544,8 @@
         let currentSessionId = null;
         let responseData = null;
 
+        const API_BASE = 'https://video-caption-generator-kcnx6exsi-spacex-3db4d7fd.vercel.app';
+
         // Styling Core
         function updateCueStyle() {
             const size = captionSize.value;
@@ -637,7 +651,7 @@
             globalStatus.innerHTML = `<span class="pulse"></span> Processing Task`;
 
             try {
-                const response = await fetch('/upload', {
+                const response = await fetch(API_BASE + '/upload', {
                     method: 'POST',
                     body: formData
                 });
@@ -651,7 +665,7 @@
                 currentSessionId = responseData.session_id;
 
                 if (responseData.video_url) {
-                    previewVideo.src = responseData.video_url;
+                    previewVideo.src = API_BASE + responseData.video_url;
                 }
 
                 updatePreview(responseData.standard_srt, responseData.kinetic_srt);
@@ -688,7 +702,7 @@
             const font = captionFont.value;
 
             try {
-                const response = await fetch(`/render/${currentSessionId}?mode=${mode}&font_size=${size}&color=${encodeURIComponent(color)}&font=${encodeURIComponent(font)}`);
+                const response = await fetch(API_BASE + `/render/${currentSessionId}?mode=${mode}&font_size=${size}&color=${encodeURIComponent(color)}&font=${encodeURIComponent(font)}`);
 
                 if (!response.ok) {
                     const err = await response.json();
