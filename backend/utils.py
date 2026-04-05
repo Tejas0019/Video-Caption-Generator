@@ -2,6 +2,51 @@ import ffmpeg
 import os
 import tempfile
 import subprocess
+import shutil
+
+
+def _ffmpeg_exec_ok(path: str) -> bool:
+    """Check whether ffmpeg executable at a path can run and return version."""
+    if not os.path.exists(path):
+        return False
+
+    try:
+        result = subprocess.run([path, "-version"], capture_output=True, text=True, timeout=10)
+        if result.returncode == 0 and "ffmpeg version" in result.stdout.lower():
+            return True
+        print(f"DEBUG: ffmpeg at {path} is invalid or not working, returncode={result.returncode}, stderr={result.stderr.strip()}")
+        return False
+    except Exception as e:
+        print(f"DEBUG: ffmpeg exec check failed for {path}: {e}")
+        return False
+
+
+def find_ffmpeg_cmd() -> str:
+    """Resolve the FFmpeg executable command path."""
+    backend_folder = os.path.dirname(__file__)
+    candidates = []
+
+    system_ffmpeg = shutil.which("ffmpeg")
+    if system_ffmpeg:
+        candidates.append(system_ffmpeg)
+
+    conda_prefix = os.environ.get("CONDA_PREFIX")
+    if conda_prefix:
+        candidates.append(os.path.join(conda_prefix, "Library", "bin", "ffmpeg.exe"))
+
+    candidates.append(os.path.join(os.path.expanduser("~"), "anaconda3", "Library", "bin", "ffmpeg.exe"))
+    candidates.append(os.path.join(backend_folder, "ffmpeg.exe"))
+    candidates.append(os.path.join(backend_folder, "ffmpeg"))
+
+    for candidate in candidates:
+        if _ffmpeg_exec_ok(candidate):
+            print(f"DEBUG: Using FFmpeg candidate: {candidate}")
+            return candidate
+
+    raise FileNotFoundError(
+        "FFmpeg not found or not working. Please install FFmpeg with dependencies or place it in backend/ffmpeg(.exe)."
+    )
+
 
 def extract_audio(video_path: str) -> str:
     """
@@ -12,12 +57,7 @@ def extract_audio(video_path: str) -> str:
     temp_dir = tempfile.gettempdir()
     audio_path = os.path.join(temp_dir, f"{os.path.basename(video_path)}.mp3")
     
-    # Check for local ffmpeg binary in the same directory as this script
-    local_ffmpeg = os.path.join(os.path.dirname(__file__), "ffmpeg")
-    ffmpeg_cmd = "ffmpeg"
-    if os.path.exists(local_ffmpeg):
-        ffmpeg_cmd = local_ffmpeg
-        print(f"DEBUG: Using local FFmpeg binary at {local_ffmpeg}")
+    ffmpeg_cmd = find_ffmpeg_cmd()
 
     try:
         # Check if file already exists
@@ -31,26 +71,28 @@ def extract_audio(video_path: str) -> str:
             "-acodec", "libmp3lame", "-ac", "1", "-ar", "16k",
             audio_path, "-y"
         ]
-        subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True)
-        
+        result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise Exception(f"FFmpeg command failed: returncode={result.returncode}; stderr={result.stderr.strip()}")
+
         return audio_path
+    except FileNotFoundError as e:
+        raise Exception("FFmpeg not found. Please install FFmpeg and make sure it is on PATH, or add a local 'backend/ffmpeg' binary.") from e
+    except subprocess.CalledProcessError as e:
+        raise Exception(f"FFmpeg command failed: {e}") from e
     except ffmpeg.Error as e:
         print(f"FFmpeg error: {e}")
-        # If it fails, it might be due to no audio stream or invalid file
-        raise Exception("Failed to extract audio. The file might be corrupted or have no audio stream.")
+        raise Exception("Failed to extract audio. The file might be corrupted or have no audio stream.") from e
 
 def burn_subtitles(video_path: str, srt_path: str, output_path: str, font_size: float = 18, color: str = "white", font_name: str = "Outfit") -> str:
     """
     Burns subtitles into the video using FFmpeg.
     """
-    local_ffmpeg = os.path.join(os.path.dirname(__file__), "ffmpeg")
-    ffmpeg_cmd = "ffmpeg"
-    if os.path.exists(local_ffmpeg):
-        ffmpeg_cmd = local_ffmpeg
+    ffmpeg_cmd = find_ffmpeg_cmd()
 
     try:
-        # Proper escaping for FFmpeg filters
-        esc_srt_path = srt_path.replace(":", "\\:").replace("'", "'\\''")
+        # Proper escaping for FFmpeg subtitle filter, especially on Windows paths
+        esc_srt_path = srt_path.replace("\\", "\\\\").replace(":", "\\:").replace("'", "'\\''")
         
         # Convert hex color and size for FFmpeg
         # FFmpeg uses ASS subtitle style: FontSize, PrimaryColour (&HAABBGGRR)
@@ -79,14 +121,21 @@ def burn_subtitles(video_path: str, srt_path: str, output_path: str, font_size: 
         style = f"FontSize={ass_font_size},PrimaryColour={ffmpeg_color},FontName={font_name},BorderStyle=1,Outline=1,Shadow=0"
 
         # Burn subtitles using subprocess for better stability
+        filter_arg = f"subtitles='{esc_srt_path}':force_style='{style}'"
         cmd = [
             ffmpeg_cmd, "-i", video_path,
-            "-vf", f"subtitles='{esc_srt_path}':force_style='{style}'",
+            "-vf", filter_arg,
             output_path, "-y"
         ]
-        subprocess.run(cmd, stdin=subprocess.DEVNULL, check=True)
-        
+        result = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if result.returncode != 0:
+            raise Exception(f"FFmpeg command failed: returncode={result.returncode}; stderr={result.stderr.strip()}")
+
         return output_path
+    except FileNotFoundError as e:
+        raise Exception("FFmpeg not found. Please install FFmpeg and ensure it is on PATH, or add a local 'backend/ffmpeg' binary.") from e
+    except subprocess.CalledProcessError as e:
+        raise Exception(f"FFmpeg command failed: {e}") from e
     except ffmpeg.Error as e:
         print(f"FFmpeg error: {e}")
-        raise Exception(f"Failed to burn subtitles. Ensure ffmpeg is installed.")
+        raise Exception(f"Failed to burn subtitles. Ensure ffmpeg is installed.") from e

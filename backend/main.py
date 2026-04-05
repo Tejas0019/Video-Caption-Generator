@@ -34,16 +34,23 @@ app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 async def get_index():
     frontend_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend", "index.html")
     if os.path.exists(frontend_path):
-        with open(frontend_path, "r") as f:
+        with open(frontend_path, "r", encoding="utf-8") as f:
             return f.read()
     return "Frontend not found. Please ensure frontend/index.html exists."
 
 @app.get("/health")
 async def health_check():
+    from utils import find_ffmpeg_cmd
+    try:
+        cmd = find_ffmpeg_cmd()
+        ffmpeg_status = f"found:{cmd}"
+    except Exception as e:
+        ffmpeg_status = f"missing:{e}"
+
     return {
         "status": "ok",
         "api_key_set": os.getenv("OPENAI_API_KEY") is not None,
-        "ffmpeg_status": "found" if os.path.exists(os.path.join(os.path.dirname(__file__), "ffmpeg")) else "not found in backend/"
+        "ffmpeg_status": ffmpeg_status
     }
 
 @app.post("/upload")
@@ -52,7 +59,10 @@ async def upload_file(file: UploadFile = File(...)):
     Endpoint to upload audio or video, transcribe it, and return metadata for preview.
     """
     allowed_types = ["audio/", "video/"]
-    if not any(file.content_type.startswith(t) for t in allowed_types):
+    allowed_extensions = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg", ".mp4", ".mov", ".avi", ".mkv", ".webm", ".mpeg", ".mpg"}
+    file_ext = os.path.splitext(file.filename)[1].lower()
+
+    if not any(file.content_type.startswith(t) for t in allowed_types) and file_ext not in allowed_extensions:
         raise HTTPException(status_code=400, detail="Invalid file type. Please upload audio or video.")
 
     # Create a unique session ID
@@ -160,7 +170,7 @@ async def render_video(session_id: str, mode: str = "standard", font_size: float
     srt_path = os.path.join(session_dir, srt_file)
     
     # Output name reflects mode and style to avoid cache issues if needed
-    output_filename = f"captioned_{mode}_{video_file}"
+    output_filename = f"captioned_{mode}.mp4"
     output_path = os.path.join(session_dir, output_filename)
 
     try:
